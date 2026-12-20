@@ -238,17 +238,19 @@ const hush=()=>{try{speechSynthesis.cancel()}catch(e){}};
 
 /* ===== 記録 ===== */
 const GK=KEY+'-gas',GQ=KEY+'-gasq';
-const GAS_KEY='chiri-2eff97fa48ea3aa5',GAS_DEFAULT='';
+const GAS_DEFAULT='https://script.google.com/macros/s/AKfycbzlv27p7jFXjIb8-SVXEqWDJdNER1pnPWxwuHC0V5xSxR3-2MQLKacX_4r1J3J3JzGq/exec';
+const GAS_KEY='OkTNqCQ7kItkQjwV';
+const rid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 const Gas={url:'',q:[],busy:false,
  init(){try{this.url=localStorage.getItem(GK)||GAS_DEFAULT;this.q=JSON.parse(localStorage.getItem(GQ)||'[]')}catch(e){}
   const m=new URLSearchParams(location.search).get('gas');if(m&&/^https:\/\/script\.google\.com\//.test(m)){this.set(m);try{history.replaceState(null,'',location.pathname)}catch(e){}}this.flush()},
  set(u){this.url=u;try{localStorage.setItem(GK,u)}catch(e){}},
  keep(){try{localStorage.setItem(GQ,JSON.stringify(this.q.slice(-500)))}catch(e){}},
- flush(){if(!this.url||this.busy||!this.q.length)return;this.busy=true;this.q.forEach((r,i)=>{if(!r[6])r[6]='o'+i+'-'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)});this.keep();const n=Math.min(this.q.length,200),body=JSON.stringify({key:GAS_KEY,app:'地理の復習',rows:this.q.slice(0,n).map(r=>({t:r[0],app:r[1],st:r[2],kind:r[3],item:r[4],res:r[5],id:r[6]}))});this.last=stamp();
+ flush(){if(!this.url||this.busy||!this.q.length)return;this.busy=true;const n=this.q.length,body=JSON.stringify({app:'地理の復習',key:GAS_KEY,head:['日時','アプリ','単元','区分','項目','結果','送信ID'],rows:this.q.slice(0,n)});
   fetch(this.url,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body,keepalive:body.length<60000}).then(()=>{this.q.splice(0,n);this.keep();this.busy=false;if(this.q.length)this.flush()}).catch(()=>{this.busy=false})}};
 let PARENT=false,CUR=null;
 const stamp=()=>{const x=new Date();return`${x.getFullYear()}/${x.getMonth()+1}/${x.getDate()} ${x.getHours()}:${String(x.getMinutes()).padStart(2,'0')}`};
-function rec(kind,item,res,stg){if(PARENT)return;const sx=stg||CUR,st=sx?('地理:'+sx.no+' '+sx.t):'地理';const row=[stamp(),'地理の復習',st,kind,item,res,Date.now().toString(36)+Math.random().toString(36).slice(2,8)];S.log.push(row);if(S.log.length>1500)S.log.splice(0,S.log.length-1500);save();Gas.q.push(row);Gas.keep();Gas.flush()}
+function rec(kind,item,res){if(PARENT)return;const st=CUR?('地理:'+CUR.no+' '+CUR.t):'地理';const row=[stamp(),'地理の復習',st,kind,item,res];S.log.push(row);if(S.log.length>1500)S.log.splice(0,S.log.length-1500);save();Gas.q.push(row.concat(rid()));Gas.keep();Gas.flush()}
 
 /* ===== 紙ふぶき ===== */
 const FX=[];
@@ -506,7 +508,7 @@ W.write=(host,items,done,key)=>{
  const info=$('.info',host),res={},fin=$('.fin',host);let viaAI=false,closed=false;
  const setM=(k,m)=>{res[k]=m;$$(`[data-k="${k}"]`,host).forEach(b=>b.classList.toggle('sel',b.dataset.m===m))};
  const reveal=()=>{$$('.wa',host).forEach(x=>x.hidden=false);fin.hidden=false};
- const finish=()=>{if(closed)return;if(Object.keys(res).length<items.length){info.innerHTML='<b class="ng">まだ○×がついていない番号があるよ。</b>';return}closed=true;fin.hidden=true;items.forEach((it,k)=>rec(viaAI?'プリント（写真採点）':'プリント（自分で丸つけ）',/文で/.test(it[0])?'（文）'+plain(st?st.why?st.why.q:'':'').slice(0,30):plain(it[1]),res[k]==='o'?'○':'×',st));
+ const finish=()=>{if(closed)return;if(Object.keys(res).length<items.length){info.innerHTML='<b class="ng">まだ○×がついていない番号があるよ。</b>';return}closed=true;fin.hidden=true;items.forEach((it,k)=>rec(viaAI?'プリント（写真採点）':'プリント（自分で丸つけ）',plain(it[1]),res[k]==='o'?'○':'×'));
   const ng=items.filter((it,k)=>res[k]==='x');if(key&&!PARENT){S.wr[key]={ok:items.length-ng.length,of:items.length};save()}
   info.innerHTML=ng.length?`<b class="ng">×の言葉：</b>${ng.map(it=>`「${plain(it[1])}」`).join('')}<br>→ プリントのうらに<b>3回ずつ</b>、お手本を見ながらていねいに書こう。書いたら終わり。`:`<b class="ok">全部書けた！</b> すごい。`;if(!ng.length){Snd.fan();burst()}done&&done()};
  host.addEventListener('click',e=>{const t=e.target;if(t.dataset.pr!=null){Snd.tick();printSheets([st]);return}
@@ -1411,7 +1413,7 @@ const liteQ=s=>s.lite?s.lite.map(i=>s.q[i]):s.q;
 const dn=(s,k)=>!!(S.done[s.id]&&S.done[s.id][k]);
 const prog=s=>{const n=need(s);return[n.filter(k=>dn(s,k)).length,n.length]};
 const complete=s=>{const p=prog(s);return p[0]>=p[1]};
-function mark(s,k){if(PARENT)return;const d=S.done[s.id]||(S.done[s.id]={});if(d[k])return;d[k]=stamp();const was=d._c;if(complete(s)&&!was){d._c=stamp();rec('ステージ',s.t,'完了',s);setTimeout(()=>{Snd.fan();burst(60);toast('ステージ '+s.no+' クリア！ 🎉')},600)}save();refreshStage(s)}
+function mark(s,k){if(PARENT)return;const d=S.done[s.id]||(S.done[s.id]={});if(d[k])return;d[k]=stamp();const was=d._c;if(complete(s)&&!was){d._c=stamp();rec('ステージ',s.t,'完了');setTimeout(()=>{Snd.fan();burst(60);toast('ステージ '+s.no+' クリア！ 🎉')},600)}save();refreshStage(s)}
 function toast(t){const e=el('div','toast',t);document.body.appendChild(e);setTimeout(()=>e.remove(),2600)}
 const nextStage=()=>STAGES.find(s=>!complete(s));
 
@@ -1461,7 +1463,7 @@ function parent(){CUR=null;const rows=STAGES.map(s=>{const p=prog(s),q=S.q[s.id]
  <section class="blk"><h3>ステージごとの進み具合</h3><div class="tw"><table class="pl"><tr><th>ステージ</th><th>やること</th><th>問題（1回目の正解）</th><th>書く（自分で丸つけ）</th><th>クリアした日時</th></tr>${rows}</table></div></section>
  <section class="blk"><h3>最近の記録（新しい順・100件）</h3><div class="tw"><table class="pl sm">${S.log.slice(-100).reverse().map(r=>`<tr>${r.map((c,i)=>i===1?'':`<td>${c}</td>`).join('')}</tr>`).join('')||'<tr><td>まだありません</td></tr>'}</table></div><div class="row"><button class="btn sm" data-tsv>全部の記録をコピー（スプレッドシートにはりつけ可）</button></div></section>
  <section class="blk"><h3>設定</h3><p class="lead">保護者モードにすると、記録を残さずに中身を確かめられます。</p><div class="row"><button class="btn" data-pon>${PARENT?'保護者モードを終わる':'保護者モードにする（記録しない）'}</button></div>
- <p class="lead">スプレッドシート「拓真 地理 学習記録」に自動で送ります。今：<b>${Gas.url?'送信先あり':'送信先が未設定'}</b>　まだ送っていない記録 <b>${Gas.q.length}件</b>${Gas.last?'　最後に送った時刻 '+Gas.last:''}　<button class="btn sm ghost" data-gasnow>今すぐ送る</button><br>Apps Script のウェブアプリのURL：</p><div class="row"><input type="url" id="gasu" placeholder="https://script.google.com/macros/s/…/exec" value="${Gas.url}"><button class="btn sm" data-gas>保存</button></div>
+ <p class="lead">Googleスプレッドシートに自動で送る場合：Apps Script のウェブアプリのURLを入れてください（送る形：日時・アプリ・単元・区分・項目・結果）。</p><div class="row"><input type="url" id="gasu" placeholder="https://script.google.com/macros/s/…/exec" value="${Gas.url}"><button class="btn sm" data-gas>保存</button></div>
  <p class="lead">プリントの写真採点（Cloudflare Worker）：現在 <b>${aiReady()?'設定済み':'未設定（自分で丸つけ）'}</b>。WorkerのURLと合言葉を入れてください。</p><div class="row"><input type="url" id="aiu" placeholder="https://….workers.dev" value="${AI.url}"><input type="text" id="aip" placeholder="合言葉" value="${AI.pass}" autocapitalize="off" style="flex:0 0 140px;padding:8px;border:1px solid var(--line);border-radius:8px"><button class="btn sm" data-ais>保存</button></div>${aiReady()?`<p class="lead">拓真の端末には、このリンクを一度開くだけで設定できます：<br><code style="word-break:break-all">${location.origin+location.pathname}#ai=${encodeURIComponent(AI.url)}&pass=${encodeURIComponent(AI.pass)}</code></p>`:''}<div class="row"><button class="btn sm" data-pall>🖨 書くプリントを全部印刷（${STAGES.length}枚）</button></div><div class="row"><button class="btn sm ghost" data-reset>この端末の記録をすべて消す</button></div></section></main>`;scrollTo(0,0)}
 
 document.addEventListener('click',e=>{const t=e.target,st=t.closest('[data-st]');
@@ -1477,7 +1479,6 @@ document.addEventListener('click',e=>{const t=e.target,st=t.closest('[data-st]')
  if(t.dataset.ais!=null){AI.url=$('#aiu').value.trim();AI.pass=$('#aip').value.trim();aiSave();toast('保存しました');parent();return}
  if(t.dataset.pon!=null){PARENT=!PARENT;parent();return}
  if(t.dataset.pexit!=null){PARENT=false;home();return}
- if(t.dataset.gasnow!=null){Gas.busy=false;Gas.flush();toast(Gas.url?'送りました':'送信先が未設定です');setTimeout(parent,800);return}
  if(t.dataset.gas!=null){const u=$('#gasu').value.trim();if(!u||/^https:\/\/script\.google\.com\//.test(u)){Gas.set(u);toast('保存しました');Gas.flush()}else toast('script.google.com のURLを入れてください');return}
  if(t.dataset.tsv!=null){const tx=['日時\tアプリ\t単元\t区分\t項目\t結果'].concat(S.log.map(r=>r.join('\t'))).join('\n');(navigator.clipboard?navigator.clipboard.writeText(tx):Promise.reject()).then(()=>toast('コピーしました')).catch(()=>{const a=el('textarea');a.value=tx;document.body.appendChild(a);a.select();document.execCommand('copy');a.remove();toast('コピーしました')});return}
  if(t.dataset.reset!=null){if(confirm('この端末の記録をすべて消します。よろしいですか？')){localStorage.removeItem(KEY);location.reload()}}});
